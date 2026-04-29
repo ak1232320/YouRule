@@ -1,0 +1,27 @@
+# Локальные файлы окружения и секреты — НИКОГДА не коммитить.
+.env
+.env.local
+.env.*.local
+*.secret
+*.key
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node-инструменты, если когда-нибудь появятся
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Артефакты Python
+__pycache__/
+*.pyc
+
+# Временные тестовые файлы
+*.tmp
+.cache/

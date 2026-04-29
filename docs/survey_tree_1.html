@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Структура анкеты — Самара</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f7f6f1;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 24px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1700px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px 0; }
+  .subtitle { color: #666; font-size: 13px; margin: 0 0 20px 0; }
+  .controls {
+    display: flex; align-items: center; gap: 12px;
+    margin: 0 0 14px 0; flex-wrap: wrap;
+  }
+  .toggle {
+    display: inline-flex;
+    border: 0.5px solid #c8c8c0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: white;
+  }
+  .toggle button {
+    padding: 8px 14px;
+    font-size: 13px;
+    border: none;
+    cursor: pointer;
+    background: transparent;
+    color: #1a1a1a;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+  .toggle button:hover { background: #f0eee8; }
+  .toggle button.active {
+    background: #1a1a1a;
+    color: white;
+  }
+  .toggle button.active:hover { background: #1a1a1a; }
+  .hint { font-size: 13px; color: #666; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    margin: 0 0 12px 0;
+    font-size: 12px; color: #555;
+    padding: 10px 14px;
+    background: white;
+    border: 0.5px solid #e5e3dc;
+    border-radius: 8px;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-sw {
+    width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+  }
+  .legend-line {
+    width: 28px; height: 0; flex-shrink: 0;
+  }
+  .canvas {
+    background: white;
+    border: 0.5px solid #e5e3dc;
+    border-radius: 8px;
+    padding: 6px;
+    overflow-x: auto;
+  }
+  .canvas svg {
+    width: 100%; height: auto;
+    min-width: 1500px; display: block;
+  }
+  .explainer {
+    margin: 14px 0 0 0;
+    padding: 14px 16px;
+    background: white;
+    border: 0.5px solid #e5e3dc;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #444;
+    line-height: 1.65;
+    min-height: 80px;
+  }
+  .explainer strong { color: #1a1a1a; font-weight: 500; }
+  .footer-note {
+    margin-top: 18px;
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+  }
+  text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  g.node { cursor: pointer; }
+  g.node:hover rect, g.node:hover polygon { stroke-width: 1.5 !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Структура анкеты — потоковое дерево и логические связи</h1>
+  <p class="subtitle">Анкета для г.о. Самара. Активный путь — 15 пунктов, спящий путь — 11 пунктов.</p>
+
+  <div class="controls">
+    <div class="toggle">
+      <button id="mode-flow" class="active">Поток прохождения</button>
+      <button id="mode-deps">Логические связи</button>
+    </div>
+    <span id="mode-hint" class="hint">путь респондента, две ветки, условные переходы</span>
+  </div>
+
+  <div class="legend">
+    <span class="legend-item"><span class="legend-sw" style="background:#F1EFE8;border:0.5px solid #888780;"></span>контекст</span>
+    <span class="legend-item"><span class="legend-sw" style="background:#E1F5EE;border:0.5px solid #1D9E75;"></span>метрики</span>
+    <span class="legend-item"><span class="legend-sw" style="background:#EEEDFE;border:0.5px solid #534AB7;"></span>контрфакт (актив.)</span>
+    <span class="legend-item"><span class="legend-sw" style="background:#FAECE7;border:0.5px solid #993C1D;"></span>виньетка (спящ.)</span>
+    <span class="legend-item"><span class="legend-sw" style="background:#FAC775;border:0.5px solid #854F0B;"></span>развилка</span>
+    <span style="color:#bbb;">·</span>
+    <span class="legend-item"><span class="legend-line" style="border-top:2.5px solid #993556;"></span>каузальная связь</span>
+    <span class="legend-item"><span class="legend-line" style="border-top:1.5px solid #534AB7;"></span>пара / реформулировка</span>
+    <span class="legend-item"><span class="legend-line" style="border-top:1.2px dashed #888780;"></span>контроль / модератор</span>
+  </div>
+
+  <div class="canvas">
+    <svg id="tree" viewBox="0 0 1700 1000" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div class="explainer" id="explainer"></div>
+
+  <p class="footer-note">Кликните любой узел диаграммы для подробного описания. Переключайте режимы для сравнения структуры и зависимостей.</p>
+</div>
+
+<script>
+const NODES = [
+  {id:'G1',label:'G1',title:'Демография',role:'context',x:100,y:500,
+    desc:'В НАЧАЛЕ анкеты по требованию заказчика. Формулировка «технические данные для исследования» смягчает identity priming, но не устраняет его полностью. На пилоте — split-test для проверки эффекта.'},
+  {id:'A1',label:'A1',title:'Район + давность',role:'context',x:280,y:340,
+    desc:'Контрольная переменная: район для разреза по карте, давность проживания для контроля.'},
+  {id:'A2',label:'A2',title:'Частота 4 каналов',role:'context',x:280,y:500,
+    desc:'Матрица 4×4 (МФЦ, Госуслуги, обращения, соц.каналы). Суммарная частота 0–12 = индекс активности гражданина = ось Z трёхмерного графика. Ключевая переменная сегментации.'},
+  {id:'A3',label:'A3',title:'Переключение каналов',role:'context',x:280,y:660,
+    desc:'Индикатор трения CJM (Scholta et al., 2020). Контрольная переменная.'},
+  {id:'B1',label:'B1',title:'Канал последнего',role:'measure',x:480,y:380,
+    desc:'Привязка пары B2.1+B2.2 к конкретному каналу. Без B1 CSAT и CES повисают в воздухе — непонятно, какой опыт оценивается.'},
+  {id:'B2.1',label:'B2.1',title:'CSAT',role:'measure',x:480,y:500,
+    desc:'Эпизодическая удовлетворённость 1–5. Входит в композит «опыт» — ось X графиков.'},
+  {id:'B2.2',label:'B2.2',title:'CES',role:'measure',x:480,y:620,
+    desc:'Лёгкость получения результата 1–5. Входит в композит «опыт» — ось X графиков.'},
+  {id:'C1',label:'C1',title:'Ожидания',role:'measure',x:680,y:420,
+    desc:'3 параметра. Сам по себе бессмыслен, нужен в паре с C2.'},
+  {id:'C2',label:'C2',title:'Реальность',role:'measure',x:680,y:580,
+    desc:'EDS = (C2 − C1). Входит в композит «опыт» — ось X графиков.'},
+  {id:'D1',label:'D1',title:'Был ли сбой?',role:'gate',x:880,y:500,
+    desc:'ГЛАВНАЯ РАЗВИЛКА. Если «да» → активный путь (15 пунктов с SRI и контрфактом). Если «нет» → спящий путь (11 пунктов с виньеткой).'},
+  {id:'D2',label:'D2',title:'Тип сбоя × итог',role:'measure',x:1100,y:120,
+    desc:'Множественный выбор типа сбоя + 5 вариантов итога. Итог критичен — он определяет формулировку контрфакта DC2.'},
+  {id:'D3',label:'D3',title:'SRI — реакция',role:'measure',x:1100,y:260,
+    desc:'Удовлетворённость реакцией службы 1–5. Метрика Service Recovery Index. Считается на отдельной подвыборке D1=да.'},
+  {id:'DC1',label:'DC1',title:'Могли повлиять?',role:'counter',x:1320,y:120,
+    desc:'1–5. Воспринимаемая способность института. В паре с D2-итог даёт асимметрию атрибуции (self-serving bias).'},
+  {id:'DC2',label:'DC2',title:'Контрфакт',role:'counter',x:1320,y:260,
+    desc:'ГЛАВНЫЙ каузальный индикатор. Прямой замер причинности по Lewis (1973). Формулировка зависит от D2-итог: если решено → «представь, что не решено», если не решено → наоборот.'},
+  {id:'DC3',label:'DC3',title:'Способны решать?',role:'counter',x:1320,y:400,
+    desc:'Общая институциональная вера 1–5. Контроль для DC1 и DC2.'},
+  {id:'V',label:'V',title:'Виньетка слушания',role:'vignette',x:1100,y:740,
+    desc:'Только для D1=нет. Случайные параметры: формат (очно/онлайн) × учёт мнения (учли/нет) = 4 сценария по ~150 респондентов каждый.'},
+  {id:'V1',label:'V1',title:'Доверие после',role:'vignette',x:1320,y:740,
+    desc:'Идентично первой строке F1: «Городская администрация старается работать в интересах жителей». Регрессия V1 на параметры даёт каузальные β-веса прямого эффекта параметров эпизода на ту же переменную, что измеряется в F1.'},
+  {id:'F1',label:'F1',title:'Отношение + Exit',role:'measure',x:1560,y:500,
+    desc:'4 шкалы: «работают в интересах», «поступают справедливо», «становится комфортнее» (композитный индекс — ось Y графиков, среднее первых 3) + Exit Intent (4-я строка, отдельно).'}
+];
+
+const FLOW_EDGES = [
+  ['G1','A1','seq'],['G1','A2','seq'],['G1','A3','seq'],
+  ['A1','B1','seq'],['A2','B2.1','seq'],['A3','B2.2','seq'],
+  ['B1','C1','seq'],['B2.2','C2','seq'],
+  ['C1','D1','seq'],['C2','D1','seq'],
+  ['D1','D2','yes'],['D1','V','no'],
+  ['D2','D3','seq'],['D3','DC1','seq'],
+  ['DC1','DC2','seq'],['DC2','DC3','seq'],
+  ['DC3','F1','seq'],
+  ['V','V1','seq'],['V1','F1','seq']
+];
+
+const DEP_EDGES = [
+  ['B1','B2.1','attaches'],['B1','B2.2','attaches_silent'],
+  ['C1','C2','pair'],
+  ['B2.1','F1','contributes'],['B2.2','F1','contributes_silent'],['C2','F1','contributes_silent'],
+  ['D1','D2','triggers'],['D1','D3','triggers_silent'],['D1','DC1','triggers_silent'],['D1','DC2','triggers_silent'],['D1','DC3','triggers_silent'],
+  ['D1','V','triggers_neg'],
+  ['D2','DC2','reformulates'],
+  ['D2','DC1','combines'],
+  ['DC2','F1','causal'],
+  ['V','V1','randomizes'],
+  ['V1','F1','causal'],
+  ['DC3','DC2','controls']
+];
+
+const ROLE_COLORS = {
+  context:  {fill:'#F1EFE8', stroke:'#888780', text:'#444441'},
+  measure:  {fill:'#E1F5EE', stroke:'#1D9E75', text:'#085041'},
+  counter:  {fill:'#EEEDFE', stroke:'#534AB7', text:'#3C3489'},
+  vignette: {fill:'#FAECE7', stroke:'#993C1D', text:'#712B13'},
+  gate:     {fill:'#FAEEDA', stroke:'#854F0B', text:'#633806'}
+};
+
+const ROLE_LABELS = {
+  context:'контекст', measure:'метрика',
+  counter:'контрфактический блок', vignette:'виньетка', gate:'развилка'
+};
+
+const EDGE_STYLES = {
+  seq:               {stroke:'#888780', width:1.2, dash:'',     label:''},
+  yes:               {stroke:'#534AB7', width:1.8, dash:'',     label:'да → активный'},
+  no:                {stroke:'#993C1D', width:1.8, dash:'5 4',  label:'нет → спящий'},
+  attaches:          {stroke:'#888780', width:0.8, dash:'2 3',  label:'привязка'},
+  attaches_silent:   {stroke:'#888780', width:0.8, dash:'2 3',  label:''},
+  pair:              {stroke:'#534AB7', width:1.5, dash:'',     label:'пара EDS'},
+  contributes:       {stroke:'#185FA5', width:1.0, dash:'',     label:'вклад'},
+  contributes_silent:{stroke:'#185FA5', width:1.0, dash:'',     label:''},
+  triggers:          {stroke:'#854F0B', width:1.2, dash:'',     label:'5 триггеров активного пути'},
+  triggers_silent:   {stroke:'#854F0B', width:1.2, dash:'',     label:''},
+  triggers_neg:      {stroke:'#854F0B', width:1.2, dash:'5 3',  label:'триггер спящего пути'},
+  reformulates:      {stroke:'#993556', width:1.5, dash:'',     label:'реформулировка'},
+  combines:          {stroke:'#993556', width:1.5, dash:'',     label:'асимметрия'},
+  causal:            {stroke:'#993556', width:2.5, dash:'',     label:'каузальная связь'},
+  randomizes:        {stroke:'#993C1D', width:1.5, dash:'',     label:'рандомизация'},
+  controls:          {stroke:'#534AB7', width:0.8, dash:'2 3',  label:'контроль'}
+};
+
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('tree');
+
+function el(name, attrs) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function findNode(id) { return NODES.find(n => n.id === id); }
+
+const NODE_HALF_W = 60;
+const NODE_HALF_H = 32;
+
+function edgeEndpoints(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  let ax, ay, bx, by;
+
+  if (adx * NODE_HALF_H >= ady * NODE_HALF_W) {
+    const sign = dx >= 0 ? 1 : -1;
+    ax = a.x + sign * NODE_HALF_W;
+    ay = a.y + (dy * NODE_HALF_W / adx) * sign;
+    bx = b.x - sign * NODE_HALF_W;
+    by = b.y - (dy * NODE_HALF_W / adx) * sign;
+  } else {
+    const sign = dy >= 0 ? 1 : -1;
+    ay = a.y + sign * NODE_HALF_H;
+    ax = a.x + (dx * NODE_HALF_H / ady) * sign;
+    by = b.y - sign * NODE_HALF_H;
+    bx = b.x - (dx * NODE_HALF_H / ady) * sign;
+  }
+
+  return {ax, ay, bx, by};
+}
+
+function renderTree(mode) {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const defs = el('defs', {});
+  const usedTypes = new Set();
+  const edges = mode === 'flow' ? FLOW_EDGES : DEP_EDGES;
+  edges.forEach(e => usedTypes.add(e[2]));
+
+  usedTypes.forEach(type => {
+    const m = el('marker', {
+      id: 'arr-' + type, viewBox: '0 0 10 10',
+      refX: '8', refY: '5',
+      markerWidth: '6', markerHeight: '6',
+      orient: 'auto-start-reverse'
+    });
+    const p = el('path', {
+      d: 'M2 1L8 5L2 9', fill: 'none',
+      stroke: EDGE_STYLES[type].stroke, 'stroke-width': '1.5',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    m.appendChild(p);
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const labelPositions = [];
+
+  function placeLabel(x, y, w, h) {
+    const pad = 4;
+    let attempts = 0;
+    let cx = x, cy = y;
+    while (attempts < 8) {
+      let collision = false;
+      for (const lp of labelPositions) {
+        if (Math.abs(cx - lp.x) < (w + lp.w) / 2 + pad &&
+            Math.abs(cy - lp.y) < (h + lp.h) / 2 + pad) {
+          collision = true;
+          break;
+        }
+      }
+      if (!collision) {
+        labelPositions.push({x: cx, y: cy, w, h});
+        return {x: cx, y: cy};
+      }
+      cy = y + (attempts + 1) * 14 * (attempts % 2 === 0 ? 1 : -1);
+      attempts++;
+    }
+    labelPositions.push({x: cx, y: cy, w, h});
+    return {x: cx, y: cy};
+  }
+
+  const edgeRenderData = edges.map(([fromId, toId, type]) => {
+    const a = findNode(fromId), b = findNode(toId);
+    if (!a || !b) return null;
+    const s = EDGE_STYLES[type];
+    const ep = edgeEndpoints(a, b);
+
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const useCurve = Math.abs(dy) > 60 && Math.abs(dx) > 100;
+
+    let pathD;
+    if (useCurve) {
+      const mx = (ep.ax + ep.bx) / 2;
+      pathD = `M ${ep.ax} ${ep.ay} C ${mx} ${ep.ay}, ${mx} ${ep.by}, ${ep.bx} ${ep.by}`;
+    } else {
+      pathD = `M ${ep.ax} ${ep.ay} L ${ep.bx} ${ep.by}`;
+    }
+
+    return {a, b, type, style: s, ep, pathD};
+  }).filter(d => d !== null);
+
+  edgeRenderData.forEach(d => {
+    const path = el('path', {
+      d: d.pathD, fill: 'none',
+      stroke: d.style.stroke, 'stroke-width': d.style.width,
+      'marker-end': 'url(#arr-' + d.type + ')',
+      opacity: '0.85'
+    });
+    if (d.style.dash) path.setAttribute('stroke-dasharray', d.style.dash);
+    svg.appendChild(path);
+  });
+
+  edgeRenderData.forEach(d => {
+    if (!d.style.label) return;
+    const isFlowBranch = d.type === 'yes' || d.type === 'no';
+    if (mode === 'flow' && !isFlowBranch) return;
+
+    const lx = (d.ep.ax + d.ep.bx) / 2;
+    const ly = (d.ep.ay + d.ep.by) / 2 - 6;
+    const txtSize = isFlowBranch ? 12 : 11;
+    const w = d.style.label.length * (txtSize === 12 ? 7 : 6.2) + 10;
+    const h = txtSize + 4;
+
+    const pos = placeLabel(lx, ly, w, h);
+
+    const bg = el('rect', {
+      x: pos.x - w/2, y: pos.y - txtSize - 1,
+      width: w, height: h,
+      fill: 'white', opacity: '0.95', rx: '2'
+    });
+    const t = el('text', {
+      x: pos.x, y: pos.y,
+      'text-anchor': 'middle',
+      'font-size': txtSize,
+      'font-weight': isFlowBranch ? '500' : '400',
+      fill: d.style.stroke
+    });
+    t.textContent = d.style.label;
+    svg.appendChild(bg);
+    svg.appendChild(t);
+  });
+
+  NODES.forEach(n => {
+    const c = ROLE_COLORS[n.role];
+    const g = el('g', {class: 'node', 'data-id': n.id});
+
+    let shape;
+    if (n.role === 'gate') {
+      shape = el('polygon', {
+        points: (n.x-NODE_HALF_W)+','+n.y+' '+n.x+','+(n.y-NODE_HALF_H)+' '+(n.x+NODE_HALF_W)+','+n.y+' '+n.x+','+(n.y+NODE_HALF_H),
+        fill: c.fill, stroke: c.stroke, 'stroke-width': '0.5'
+      });
+    } else {
+      shape = el('rect', {
+        x: n.x - NODE_HALF_W, y: n.y - NODE_HALF_H,
+        width: NODE_HALF_W * 2, height: NODE_HALF_H * 2, rx: '8',
+        fill: c.fill, stroke: c.stroke, 'stroke-width': '0.5'
+      });
+    }
+    g.appendChild(shape);
+
+    const labelTxt = el('text', {
+      x: n.x, y: n.y - 8,
+      'text-anchor': 'middle', 'dominant-baseline': 'central',
+      'font-size': '13', 'font-weight': '500', fill: c.text
+    });
+    labelTxt.textContent = n.label;
+    g.appendChild(labelTxt);
+
+    const subTxt = el('text', {
+      x: n.x, y: n.y + 10,
+      'text-anchor': 'middle', 'dominant-baseline': 'central',
+      'font-size': '11', fill: c.text
+    });
+    const t = n.title.length > 18 ? n.title.slice(0, 16) + '…' : n.title;
+    subTxt.textContent = t;
+    g.appendChild(subTxt);
+
+    g.addEventListener('click', () => showNode(n));
+    svg.appendChild(g);
+  });
+}
+
+function showNode(n) {
+  const c = ROLE_COLORS[n.role];
+  const expl = document.getElementById('explainer');
+  expl.innerHTML =
+    '<strong style="color:' + c.text + ';font-weight:500;">' + n.id + ' · ' + n.title + '</strong> ' +
+    '<span style="color:#999;font-size:12px;">— ' + ROLE_LABELS[n.role] + '</span><br>' +
+    n.desc;
+}
+
+function setMode(mode) {
+  const flowBtn = document.getElementById('mode-flow');
+  const depsBtn = document.getElementById('mode-deps');
+  flowBtn.classList.toggle('active', mode === 'flow');
+  depsBtn.classList.toggle('active', mode === 'deps');
+
+  document.getElementById('mode-hint').textContent =
+    mode === 'flow'
+      ? 'путь респондента, две ветки, условные переходы'
+      : 'что провоцирует что — методологические зависимости';
+
+  const expl = document.getElementById('explainer');
+  if (mode === 'flow') {
+    expl.innerHTML =
+      '<strong>Режим: поток прохождения.</strong> ' +
+      'Демография G1 идёт первой как технический блок. Общая часть G→A→B→C ведёт к фильтру D1, после которого анкета разделяется. ' +
+      'Активный путь (фиолетовый) идёт через D2-D3 и контрфактический блок DC1-DC2-DC3. ' +
+      'Спящий путь (коралловый) получает только виньетку V и V1. ' +
+      'Обе ветки сходятся на F1. Кликните на любой узел для подробностей.';
+  } else {
+    expl.innerHTML =
+      '<strong>Режим: логические связи.</strong> ' +
+      'Что от чего зависит. ' +
+      'Толстые малиновые стрелки — каузальные связи: DC2→F1 (контрфактическая чувствительность на активной подвыборке) и V1→F1 ' +
+      '(виньеточные β-веса на спящей подвыборке; V1 формулируется идентично F1, что и обеспечивает сравнимость). ' +
+      'Янтарные стрелки из D1 — фильтрный триггер: один вопрос определяет, какой набор пунктов получит респондент. ' +
+      'Малиновые «реформулирует» и «асимметрия» от D2 — содержательная зависимость контрфактического блока от исхода реальной ситуации.';
+  }
+
+  renderTree(mode);
+}
+
+document.getElementById('mode-flow').addEventListener('click', () => setMode('flow'));
+document.getElementById('mode-deps').addEventListener('click', () => setMode('deps'));
+setMode('flow');
+</script>
+</body>
+</html>

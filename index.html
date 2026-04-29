@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YouRule — демо-симуляция (Самара)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="title-row">
+      <h1>YouRule — демо-симуляция</h1>
+      <nav class="topnav">
+        <a href="#dashboard" class="nav-link">Дашборд</a>
+        <a href="#3d" class="nav-link">3D-проекция</a>
+        <a href="#analysis" class="nav-link">Анализ</a>
+      </nav>
+    </div>
+    <p class="sub">
+      Кейс администрации г.о. Самара. Оси и метрики — из Приложения 3
+      финального отчёта (CSAT, CES, EDS, SRI, контрфакт-блок, виньетка).
+    </p>
+  </header>
+
+  <main>
+    <aside id="panel">
+      <h2>Параметры</h2>
+
+      <div class="ctrl">
+        <label for="n-respondents">Число респондентов</label>
+        <input type="number" id="n-respondents" min="100" max="5000" step="50" value="1200" />
+      </div>
+
+      <h3>Распределение по отношению к власти</h3>
+      <div class="ctrl">
+        <label for="p-pos">
+          Позитивно: <span id="p-pos-display">60%</span>
+          <span class="muted">(негативно: <span id="p-neg-display">40%</span>)</span>
+        </label>
+        <input type="range" id="p-pos" min="0" max="100" step="1" value="60" />
+      </div>
+
+      <h3>Распределение по активности взаимодействия</h3>
+      <div class="ctrl">
+        <label for="p-active">Активные: <span id="p-active-display">25%</span></label>
+        <input type="range" id="p-active" min="0" max="100" step="1" value="25" />
+      </div>
+      <div class="ctrl">
+        <label for="p-regular">Обычные: <span id="p-regular-display">50%</span></label>
+        <input type="range" id="p-regular" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="ctrl muted">
+        Спящие: <span id="p-sleep-display">25%</span>
+        <span class="hint">(остаток до 100%)</span>
+      </div>
+
+      <h3>Распределение по качеству опыта</h3>
+      <div class="ctrl">
+        <label for="p-good">
+          Хороший опыт: <span id="p-good-display">65%</span>
+          <span class="muted">(плохой: <span id="p-bad-display">35%</span>)</span>
+        </label>
+        <input type="range" id="p-good" min="0" max="100" step="1" value="65" />
+      </div>
+
+      <div class="ctrl">
+        <label for="seed">Seed</label>
+        <input type="number" id="seed" value="42" />
+      </div>
+
+      <button id="run-btn">Запустить симуляцию</button>
+
+      <p class="status" id="status">—</p>
+
+      <details class="legend-box">
+        <summary>OpenRouter API (для LLM-резюме)</summary>
+        <p class="hint">
+          Ключ хранится в <code>localStorage</code> вашего браузера и идёт напрямую в
+          <code>openrouter.ai</code>. Он не попадает в репозиторий и в bundle.
+          На чужом устройстве — не оставляйте.
+        </p>
+        <div class="ctrl">
+          <label for="api-key">API-ключ</label>
+          <input type="password" id="api-key" placeholder="sk-or-..." autocomplete="off" />
+        </div>
+        <div class="ctrl">
+          <label for="api-model">Модель</label>
+          <input type="text" id="api-model" placeholder="anthropic/claude-haiku-4.5" />
+        </div>
+        <div class="key-buttons">
+          <button id="save-key-btn" class="btn-secondary">Сохранить</button>
+          <button id="clear-key-btn" class="btn-link">Удалить ключ</button>
+        </div>
+        <p class="hint" id="api-key-state">— ключ не задан</p>
+      </details>
+
+      <details class="legend-box">
+        <summary>Легенда метрик</summary>
+        <ul>
+          <li><b>μ CSAT</b> — средняя удовлетворённость эпизодом, 1–5.</li>
+          <li><b>μ CES</b> — средняя лёгкость получения результата, 1–5.</li>
+          <li><b>μ EDS</b> — расхождение реальности и ожиданий, [-4, +4].</li>
+          <li><b>SRI</b> — μ_D3(A) − μ_CSAT(S). Парадокс восстановления сервиса.</li>
+          <li><b>CFSens</b> — контрфактическая чувствительность DC2.</li>
+          <li><b>Δ_attr</b> — асимметрия атрибуции (self-serving bias).</li>
+          <li><b>β-веса</b> — каузальные эффекты параметров слушания на отношение к администрации (виньетка).</li>
+        </ul>
+      </details>
+    </aside>
+
+    <section id="canvas">
+      <!-- ========== Вкладка 1: Дашборд ========== -->
+      <div id="view-dashboard" class="view">
+        <div class="row">
+          <div id="plot-2d" class="plot"></div>
+          <div id="metrics-card" class="metrics-grid"></div>
+        </div>
+      </div>
+
+      <!-- ========== Вкладка 2: 3D-проекция ========== -->
+      <div id="view-3d" class="view">
+        <div id="plot-3d" class="plot plot-tall"></div>
+        <p class="caption">
+          Опыт × Доверие × Активность. Гипотеза: у активных граждан (большой Z) разброс
+          по доверию при том же опыте выше, чем у спящих — это управленческое следствие
+          для приоритизации инвестиций в качество услуг.
+        </p>
+      </div>
+
+      <!-- ========== Вкладка 3: Анализ ========== -->
+      <div id="view-analysis" class="view">
+        <div class="analysis-toolbar">
+          <button id="analyze-btn">Запустить анализ</button>
+          <span class="status" id="analysis-status">—</span>
+        </div>
+
+        <div id="analysis-empty" class="empty-hint">
+          Нажмите «Запустить анализ», чтобы посчитать на текущей синтетической выборке:
+          <ul>
+            <li>OLS-регрессию <b>Trust ~ Experience + Activity + Experience×Activity</b>
+                (главная гипотеза §6 Приложения 3).</li>
+            <li>Кластеризацию <b>k-means (k=4)</b> на z-нормированных
+                (Experience, Trust, Activity) — для проверки, что модельные сегменты
+                «лояльных / критичных / спящих» действительно проявляются в данных.</li>
+          </ul>
+        </div>
+
+        <h3 class="section-h3">Виньеточная регрессия (всегда доступна)</h3>
+        <p class="caption">
+          β-коэффициенты OLS на спящей подвыборке: V1 = β₀ + β_Format·F + β_Heard·H + β_F×H·(F·H).
+          Каузальный эффект параметров публичного слушания на отношение к администрации.
+        </p>
+        <div id="plot-causal" class="plot plot-short"></div>
+
+        <h3 class="section-h3">Регрессия доверия (наблюдательная)</h3>
+        <div id="plot-regression" class="plot plot-short"></div>
+        <div id="reg-table"></div>
+
+        <h3 class="section-h3">Кластерный анализ (k-means)</h3>
+        <div id="plot-cluster" class="plot"></div>
+        <div id="cluster-table"></div>
+
+        <h3 class="section-h3">Бизнес-перевод результатов (LLM)</h3>
+        <div class="analysis-toolbar">
+          <button id="llm-btn" disabled>Объяснить на бизнес-языке</button>
+          <span class="status" id="llm-status">—</span>
+        </div>
+        <p class="caption">
+          Все метрики и коэффициенты регрессий отправляются в выбранную модель через
+          OpenRouter, ответ возвращается в виде executive summary с рекомендациями.
+          Запрос делается напрямую из браузера, ключ не покидает ваше устройство.
+        </p>
+        <div id="llm-output" class="llm-output" style="display:none"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Демо-симуляция; синтетические данные. Реальное исследование — N=1200 с квотированием
+      по полу/возрасту/району Самары. Источник формул:
+      <code>docs/metrics_appendix.docx</code>.
+    </p>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
